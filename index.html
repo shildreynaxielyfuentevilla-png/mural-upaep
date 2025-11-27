@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Servicio de Video Multilingüe</title>
+    <!-- Carga de Tailwind CSS --><script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Tipografía y Fondo General */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+            background-color: #f7f3ed; /* Fondo beige claro */
+            padding: 0;
+            transition: background-color 0.3s;
+        }
+        
+        /* Estilo para el contenedor del video: HORIZONTAL (16:9) */
+        .video-container {
+            position: relative;
+            width: 100%;
+            padding-top: 56.25%; /* Proporción 16:9 (horizontal: 9/16 * 100%) */
+            max-width: 80vw; 
+            min-width: 320px; /* Ancho mínimo para móviles */
+            margin: 0 auto; /* Centrado horizontal */
+            border-radius: 1.5rem; 
+            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.15); /* Sombra más definida */
+            overflow: hidden; 
+            background-color: #333; /* Fondo oscuro para que el video se destaque */
+        }
+        
+        /* Contenido del video (Asegura que el iframe se ajuste al contenedor) */
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border: none; 
+        }
+
+        /* Barra de Idiomas Responsive (Scroll Horizontal) */
+        .language-bar {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            max-width: 100%; /* Asegura que no se desborde */
+        }
+        .language-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* Estilo de botón de idioma activo */
+        .btn-active {
+            background-color: #5d4a3e; /* Marrón oscuro para el activo */
+            color: white;
+            border: 2px solid #5d4a3e;
+            transform: scale(1.05); /* Efecto de resalte */
+        }
+
+        /* Ajuste para botones de idioma */
+        .lang-btn {
+            display: flex; 
+            align-items: center; 
+            padding: 0.6rem 1.25rem; 
+            font-size: 0.9rem;
+            border-radius: 1.5rem; /* Ajustado para más redondez */
+            flex-shrink: 0; /* Evita que los botones se encojan */
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        
+        /* Wrapper principal */
+        .main-content-wrapper {
+            max-width: 1000px; /* Ancho máximo para el contenido en desktop */
+            margin: 0 auto; 
+            padding: 1.5rem; 
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <div class="main-content-wrapper">
+        
+        <!-- Barra Superior de Idiomas (Con Sombra y Backdrop Blur para estilo moderno) -->
+        <header class="mb-8 md:mb-12 bg-white/70 backdrop-blur-sm p-3 rounded-xl shadow-xl border border-gray-100">
+            <nav id="language-bar" class="language-bar flex space-x-3 overflow-x-auto justify-start md:justify-center">
+                <!-- Botones generados por JavaScript -->
+            </nav>
+        </header>
+
+        <!-- Contenedor Principal del Video (16:9) -->
+        <main class="flex justify-center">
+            <div id="videoContainer" class="video-container">
+                <!-- Reproductor de video inyectado aquí (usando iframe para Vimeo) -->
+            </div>
+        </main>
+        
+        <!-- Mensaje de Carga/Error/Instrucción -->
+        <div id="statusMessage" class="mt-8 text-center font-medium break-words p-4 rounded-xl border-2 transition-colors duration-300">
+            Cargando el servicio...
+        </div>
+
+    </div>
+
+    <script>
+        // Configuración de los videos con URLs de Vimeo.
+        const VIDEO_SOURCES = {
+            'es': { 
+                name: 'ESPAÑOL', 
+                url: 'https://vimeo.com/1141226498?share=copy&fl=sv&fe=ci#t=0' // Enlace actualizado del usuario
+            },
+            'en': { 
+                name: 'ENGLISH', 
+                url: 'https://vimeo.com/1141224251?share=copy&fl=sv&fe=ci#t=0' // Enlace actualizado del usuario
+            },
+            'fr': { 
+                name: 'FRANÇAIS', 
+                url: 'https://vimeo.com/1141223539' // Enlace proporcionado por el usuario
+            },
+            'de': { 
+                name: 'DEUTSCH', 
+                url: 'https://vimeo.com/1141223280' // Enlace proporcionado por el usuario
+            }
+        };
+
+        let currentLanguage = 'es'; 
+        const videoContainer = document.getElementById('videoContainer');
+        const languageBar = document.getElementById('language-bar');
+        const statusMessage = document.getElementById('statusMessage');
+
+        /**
+         * Genera un SVG simple que representa la bandera (para consistencia visual).
+         */
+        function getFlagSvg(langCode) {
+            const width = 24;
+            const height = 16;
+            let svg = '';
+            
+            const baseClass = `rounded-sm shadow-md`; 
+
+            switch (langCode) {
+                case 'es': // España: Rojo-Amarillo-Rojo (horizontal 1:2:1)
+                    svg = `<svg width="${width}" height="${height}" viewBox="0 0 4 4" class="${baseClass}">
+                                <rect width="4" height="1" fill="#AA151B" />
+                                <rect y="1" width="4" height="2" fill="#F1BF00" />
+                                <rect y="3" width="4" height="1" fill="#AA151B" />
+                            </svg>`;
+                    break;
+                case 'en': // Reino Unido (Union Jack)
+                    // Colores: Azul (#012169), Blanco (#FFFFFF), Rojo (#C8102E)
+                    svg = `<svg width="${width}" height="${height}" viewBox="0 0 40 20" class="${baseClass}">
+                                <!-- Fondo Azul (Union) -->
+                                <rect width="40" height="20" fill="#012169" />
+                                
+                                <!-- Cruces Diagonales Blancas (Saltire) -->
+                                <path fill="#FFFFFF" d="M40 0L33 0L20 7.8L7 0L0 0L17 10L0 20L7 20L20 12.2L33 20L40 20L23 10Z" />
+
+                                <!-- Cruces Diagonales Rojas (St. Patrick's Cross) -->
+                                <path fill="#C8102E" d="M38 0L35 0L20 8.7L5 0L2 0L19 10L2 20L5 20L20 11.3L35 20L38 20L21 10Z" />
+                                
+                                <!-- Cruz Horizontal/Vertical Blanca (St. George's Cross Fimbriation) -->
+                                <rect x="18" width="4" height="20" fill="#FFFFFF" />
+                                <rect y="8" height="4" width="40" fill="#FFFFFF" />
+
+                                <!-- Cruz Horizontal/Vertical Roja (St. George's Cross) -->
+                                <rect x="19" width="2" height="20" fill="#C8102E" />
+                                <rect y="9" height="2" width="40" fill="#C8102E" />
+                            </svg>`;
+                    break;
+                case 'fr': // Francia: Azul-Blanco-Rojo (vertical 1:1:1)
+                    svg = `<svg width="${width}" height="${height}" viewBox="0 0 3 2" class="${baseClass}">
+                                <rect width="1" height="2" fill="#0055A4" />
+                                <rect x="1" width="1" height="2" fill="#FFFFFF" />
+                                <rect x="2" width="1" height="2" fill="#EF4135" />
+                            </svg>`;
+                    break;
+                case 'de': // Alemania: Negro-Rojo-Dorado (horizontal 1:1:1)
+                    svg = `<svg width="${width}" height="${height}" viewBox="0 0 3 3" class="${baseClass}">
+                                <rect width="3" height="1" fill="#000000" />
+                                <rect y="1" width="3" height="1" fill="#DD0000" />
+                                <rect y="2" width="3" height="1" fill="#FFCC00" />
+                            </svg>`;
+                    break;
+                default:
+                    svg = '';
+                    break;
+            }
+            return svg;
+        }
+        
+        /**
+         * Extrae el ID de Vimeo y construye la URL de incrustación (embed) con autoplay/loop.
+         */
+        function getVimeoEmbedUrl(vimeoUrl) {
+            // Extrae el ID del número en la URL, ignorando parámetros de share.
+            const vimeoPattern = /vimeo\.com\/(\d+)/;
+            const match = vimeoUrl.match(vimeoPattern);
+
+            if (match && match[1]) {
+                const fileId = match[1];
+                // Parámetros: autoplay=1 (silenciado), loop=1, sin título/autor para una vista limpia.
+                return `https://player.vimeo.com/video/${fileId}?autoplay=1&loop=1&muted=1&title=0&byline=0&portrait=0`;
+            }
+            
+            return null;
+        }
+
+        /**
+         * Muestra un mensaje de error estilizado.
+         */
+        function handleError(message) {
+            statusMessage.innerHTML = `<span class="font-bold">¡ERROR!</span> ${message}`;
+            statusMessage.classList.remove('hidden', 'bg-gray-100', 'border-gray-300', 'bg-blue-100', 'border-blue-300', 'text-stone-600', 'text-blue-700');
+            statusMessage.classList.add('bg-red-100', 'border-red-300', 'text-red-700');
+            videoContainer.innerHTML = ''; // Limpiar video
+        }
+
+        /**
+         * Inicializa y carga el reproductor de Vimeo.
+         */
+        function setVideoSource(langCode) {
+            const source = VIDEO_SOURCES[langCode];
+            if (!source) {
+                handleError(`No se encontró la configuración para el idioma: ${langCode}`);
+                return;
+            }
+
+            currentLanguage = langCode;
+            videoContainer.innerHTML = ''; // Limpiar el contenedor
+            
+            // Obtener la URL de incrustación de Vimeo
+            const embedUrl = getVimeoEmbedUrl(source.url);
+
+            // 1. Mostrar estado de carga
+            statusMessage.classList.remove('hidden', 'bg-red-100', 'border-red-300', 'bg-blue-100', 'border-blue-300', 'text-red-700', 'text-blue-700');
+            statusMessage.classList.add('bg-gray-100', 'border-gray-300', 'text-stone-600'); 
+            statusMessage.textContent = `Cargando reproductor de Vimeo en ${source.name}...`;
+
+
+            if (embedUrl) {
+                const iframe = document.createElement('iframe');
+                iframe.src = embedUrl;
+                iframe.setAttribute('frameborder', '0');
+                iframe.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
+                iframe.setAttribute('allowfullscreen', 'true');
+                iframe.className = 'w-full h-full transition-opacity duration-500 opacity-0'; // Inicialmente opaco para transición
+                
+                // Evento de carga de iframe (para quitar el mensaje de carga)
+                iframe.onload = () => {
+                     statusMessage.classList.add('hidden'); // Ocultar el mensaje una vez cargado
+                     iframe.classList.remove('opacity-0'); // Mostrar el iframe con transición
+                };
+                iframe.onerror = () => {
+                    handleError("Error al cargar el reproductor de Vimeo. Verifica la URL y la configuración de privacidad del video.");
+                };
+
+                videoContainer.appendChild(iframe);
+            } else {
+                handleError(`La URL de Vimeo proporcionada para ${source.name} no es válida: ${source.url}`);
+            }
+
+            // 2. Resalta el botón activo
+            highlightActiveButton(langCode);
+        }
+
+        /**
+         * Resalta el botón de idioma activo.
+         */
+        function highlightActiveButton(langCode) {
+            document.querySelectorAll('.lang-btn').forEach(button => {
+                const isActive = button.dataset.lang === langCode;
+                button.classList.toggle('btn-active', isActive);
+                button.classList.toggle('bg-stone-200', !isActive);
+                button.classList.toggle('text-stone-700', !isActive);
+                button.classList.toggle('hover:bg-stone-300', !isActive);
+            });
+        }
+
+        /**
+         * Crea y añade los botones de idioma a la barra.
+         */
+        function createLanguageButtons() {
+            Object.keys(VIDEO_SOURCES).forEach(langCode => {
+                const data = VIDEO_SOURCES[langCode];
+                const button = document.createElement('button');
+                
+                button.className = 'lang-btn font-semibold shadow-md border-2 border-transparent bg-stone-200 text-stone-700 hover:bg-stone-300';
+                button.dataset.lang = langCode;
+                
+                const flagSvg = getFlagSvg(langCode);
+                
+                // Bandera a la izquierda, código de idioma a la derecha
+                button.innerHTML = `<span class="mr-2 inline-block">${flagSvg}</span>${data.name}`; 
+                
+                button.addEventListener('click', () => {
+                    setVideoSource(langCode);
+                });
+
+                languageBar.appendChild(button);
+            });
+        }
+
+        // --- Inicialización ---
+
+        // Inicializa los botones y el primer video al cargar la página
+        window.onload = function() {
+            createLanguageButtons();
+            // Carga el primer video (Español)
+            setVideoSource(currentLanguage);
+            
+            // Mensaje de confirmación
+            statusMessage.classList.remove('hidden', 'bg-gray-100', 'border-gray-300', 'text-stone-600'); 
+            statusMessage.classList.add('bg-blue-100', 'border-blue-300', 'text-blue-700');
+            statusMessage.innerHTML = `<span class="font-bold">¡Listo para probar!</span> El código está configurado con tus enlaces de Vimeo. Haz clic en "Preview" y en los botones de idioma para verificar la reproducción.`;
+        };
+        
+    </script>
+</body>
+</html>
